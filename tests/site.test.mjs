@@ -1,11 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { XMLValidator } from 'fast-xml-parser'
+import { XMLParser, XMLValidator } from 'fast-xml-parser'
 import { blog, parseFeed, postUrl, visiblePosts, youtubeChannel } from '../scripts/feeds.mjs'
 import { keywordReport, render } from '../scripts/site.mjs'
 import posts from '../content/posts.json' with { type: 'json' }
 import overrides from '../content/overrides.json' with { type: 'json' }
 import feedHandler from '../api/youtube-feed.js'
+import { changedUrls, notify } from '../scripts/indexnow.mjs'
+import { guides, guidePath } from '../scripts/guides.mjs'
 import settings from '../content/settings.json' with { type: 'json' }
 
 const item = `<item>
@@ -149,7 +151,7 @@ test('public blog and video entries have their own searchable HTML, source, tags
   const rows = [...parseFeed('naver', rss(blogPost)), ...parseFeed('youtube', atom)]
   const pages = render(rows, {}).pages
   const sitemap = pages.get('sitemap.xml')
-  assert.equal(sitemap.match(/<loc>/g).length, 5)
+  assert.equal(sitemap.match(/<loc>/g).length, guides.length + 4)
   for (const row of rows) {
     const path = 'columns/' + row.id + '/'
     const html = pages.get(path + 'index.html')
@@ -190,9 +192,69 @@ test('Actions report mirrors sitemap titles, skips hidden items and escapes feed
   const [video] = parseFeed('youtube', atom)
   const { indexable } = render([post, video], { [video.id]: { hidden: true } })
   const report = keywordReport(indexable)
-  assert.equal(indexable.length, 4)
-  assert.equal(report.match(/<a href=/g).length, 4)
+  assert.equal(indexable.length, guides.length + 3)
+  assert.equal(report.match(/<a href=/g).length, indexable.length)
   assert.match(report, /어깨 &amp; 허리/)
   assert.match(report, /어깨, &lt;img&gt;/)
   assert.doesNotMatch(report, /<img>|youtube-ab-cdefgHIJ/)
+})
+
+test('all consultation guides are linked, with useful breadcrumbs, and related blog posts link back', () => {
+  const sample = parseFeed('naver', rss(item.replace('어깨 &amp; 허리', '오십견으로 어깨가 불편할 때')))
+  const { pages, indexable } = render(sample, {})
+  for (const guide of guides) {
+    const path = guidePath(guide)
+    for (const file of ['index.html','columns/index.html']) assert.ok(pages.get(file).includes('href="' + path + '"'))
+    assert.ok(pages.get(path.slice(1) + 'index.html').includes(guide.label))
+  }
+  assert.match(pages.get('columns/naver-100/index.html'), /class="next-guide" href="\/columns\/shoulder\/"/)
+  assert.match(pages.get('columns/shoulder/index.html'), /href="\/columns\/naver-100\/"/)
+  for (const page of indexable.slice(1)) {
+    const trail = page.schema.find(s => s['@type'] === 'BreadcrumbList').itemListElement
+    assert.equal(trail.at(-1).item, settings.origin + page.path)
+    assert.ok(trail.every((step, i) => step.name && step.position === i + 1))
+  }
+})
+
+test('RSS and video sitemap contain only visible canonical entries, with valid XML and player URLs', () => {
+  const entries = [...parseFeed('naver', rss(item)), ...parseFeed('youtube', atom)]
+  const { pages } = render(entries, {})
+  const rssText = pages.get('rss.xml')
+  assert.equal(XMLValidator.validate(rssText), true)
+  const reader = new XMLParser()
+  const items = reader.parse(rssText).rss.channel.item
+  assert.equal(items.length, 2)
+  assert.equal(items[0].title, '어깨 & 허리')
+  assert.equal(items[0].link, settings.origin + '/columns/naver-100/')
+  const videos = reader.parse(pages.get('sitemap.xml')).urlset.url.filter(row => row['video:video'])
+  assert.equal(videos.length, 1)
+  const video = videos[0]['video:video']
+  assert.equal(video['video:player_loc'], 'https://www.youtube-nocookie.com/embed/ab-cdefgHIJ')
+  assert.ok(pages.get('columns/youtube-ab-cdefgHIJ/index.html').includes(video['video:description']))
+  const hidden = render(entries, { [entries[1].id]: { hidden: true } }).pages
+  assert.doesNotMatch(hidden.get('sitemap.xml') + hidden.get('rss.xml'), /ab-cdefgHIJ/)
+})
+
+test('IndexNow verifies live ownership and sitemap before submitting changed and removed pages', async t => {
+  const first = parseFeed('naver', rss(item))
+  const second = parseFeed('naver', rss(item.replace('/100?', '/200?')))
+  const before = render(first, {}).pages
+  const after = render(second, {}).pages
+  const send = t.mock.method(globalThis, 'fetch', async () => new Response('wrong'))
+  await notify(before, before)
+  assert.equal(send.mock.callCount(), 0)
+  const changes = changedUrls(before, after)
+  assert.deepEqual(changes.sort(), ['/', '/columns/', '/columns/naver-100/', '/columns/naver-200/'].map(path => settings.origin + path))
+  await assert.rejects(notify(before, after), /운영 배포/)
+  send.mock.mockImplementation(async (url, opts) => {
+    if (url.endsWith('.txt')) return new Response(settings.indexNowKey)
+    if (url.endsWith('.xml')) return new Response(after.get('sitemap.xml'))
+    assert.equal(url, 'https://searchadvisor.naver.com/indexnow')
+    assert.equal(opts.method, 'POST')
+    const body = JSON.parse(opts.body)
+    assert.deepEqual(body.urlList.sort(), changes)
+    assert.equal(body.host, 'gabunbody.com')
+    return new Response('', { status: 202 })
+  })
+  assert.match(await notify(before, after), /202/)
 })

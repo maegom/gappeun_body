@@ -11,6 +11,11 @@ on:
       - 'scripts/build.mjs'
       - 'scripts/site.mjs'
       - 'scripts/feeds.mjs'
+      - 'scripts/guides.mjs'
+      - 'scripts/discovery.mjs'
+      - 'content/guides.json'
+      - 'content/video-intros.json'
+      - 'content/overrides.json'
       - 'scripts/sync.mjs'
       - 'content/settings.json'
 

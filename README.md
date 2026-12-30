@@ -75,11 +75,19 @@ npm run preview
 | `assets/site.css`, `assets/filters.js` | 반응형 스타일과 목록 필터 |
 | `tests/site.test.mjs` | 원본 검증, 숨김·고정, 문자열 처리, 내부 링크·검색 설정 테스트 |
 
+## 검색용 페이지와 변경 알림
+
+- [상담 안내](content/guides.json)에는 첫 방문, 어깨, 허리, 고관절, 학생 자세, 시니어 운동의 제목·설명·본문이 있습니다. 기존 어깨 본문은 [별도 템플릿](src/shoulder.html)에서 편집합니다. 피드에 글이 없어도 상담 안내 주소는 유지됩니다. [주제 연결 규칙](scripts/guides.mjs)에 따라 비슷한 글과 영상을 안내 페이지에서 볼 수 있습니다.
+- [영상 소개문](content/video-intros.json)은 유튜브에서 주제 설명이 오지 않는 일부 영상에만 사용합니다. 원본에 설명을 추가하면 원본을 우선하고, 피드에서 영상을 내리면 별도 페이지도 사라집니다.
+- [사이트맵](https://gabunbody.com/sitemap.xml)은 공개된 페이지의 대표 주소와 영상 재생 정보도 제공합니다. [RSS](https://gabunbody.com/rss.xml)는 공개 칼럼과 영상의 홈페이지 주소, 제목, 소개와 원본 발행일을 발행일 순으로 제공합니다. 발행일을 페이지 수정일로 사용하지 않습니다. 페이지 이동 경로와 지역 사업자 정보는 JSON-LD로 제공됩니다.
+- [IndexNow 알림 기록](https://github.com/maegom/gappeun_body/actions/workflows/indexnow.yml)에서 Vercel의 운영 배포 성공에 이어 실행된 작업을 확인합니다. 직전 커밋과 비교해 추가·수정·삭제된 페이지를 [네이버 IndexNow](https://searchadvisor.naver.com/guide/indexnow-about)에 알립니다. 관련 카드만 바뀐 상세 페이지는 제외합니다. 미리보기와 GitHub Pages 이벤트는 건너뜁니다. 200은 접수 완료, 202는 소유 확인 중입니다. 색인 여부와 검색 순위는 각 검색 도구에서 별도로 확인하세요.
+- 설정의 indexNowKey는 도메인 루트에 같은 이름의 txt 파일로 게시해야 하는 공개 확인값입니다. 비밀번호나 개인 API 키를 넣지 마세요. [네이버 확인 파일 안내](https://searchadvisor.naver.com/guide/indexnow-api-key)
+
 ## 검색과 운영 우선순위
 
-1. **매장 정보 일치** — 네이버 플레이스와 Google 비즈니스 프로필의 대표 URL을 `https://gabunbody.com/`으로 맞춥니다. 주소, 전화, 실제 영업시간, 주차, 예약 링크를 월 1회 점검합니다. 첫 방문 가격과 운영시간은 확정하고 변경 담당자를 정한 뒤 홈페이지에 추가하세요. [Google 지역 검색 가이드](https://support.google.com/business/answer/7091?hl=ko)
+1. **매장 정보 일치** — 네이버 플레이스와 Google 비즈니스 프로필의 대표 URL을 `https://gabunbody.com/`으로 맞춥니다. 주소, 전화, 실제 영업시간, 주차, 예약 링크를 월 1회 점검합니다. 가격과 운영시간은 확정하고 변경 담당자를 정한 뒤 홈페이지에 추가하세요. [Google 지역 검색 가이드](https://support.google.com/business/answer/7091?hl=ko)
 2. **검색 도구 확인** — [네이버 서치어드바이저](https://searchadvisor.naver.com/console/board)와 [Google Search Console](https://search.google.com/search-console)에 제출하는 파일은 `https://gabunbody.com/sitemap.xml`입니다. 빌드가 루트의 네이버·구글 소유 확인 HTML 파일을 보존합니다. 홈페이지 주소 자체는 XML 사이트맵으로 제출하지 않습니다. [네이버 제출 안내](https://searchadvisor.naver.com/guide/request-feed) · [구글 제출 안내](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap?hl=ko)
-3. **독자적인 글** — 홈·칼럼 목록·상담 안내 및 공개 글과 영상별 URL을 사이트맵에 넣습니다. 블로그는 제목·분류·발췌·태그, 영상은 제목·설명·재생 정보로 검색 대상이 됩니다. 네이버가 제공하는 외부 프레임 속 전문 전체가 홈페이지 텍스트로 검색된다는 보장은 없습니다. 첫 방문 60분 진행 과정, 시니어 첫 운동, 목·허리 운동 상담처럼 실제 질문에 답하는 독자적인 안내를 순차적으로 추가합니다. 지역명만 바꾼 글과 병원으로 오해할 수 있는 표현은 피합니다.
+3. **독자적인 글** — 홈·칼럼 목록·상담 안내 및 공개 글과 영상별 URL을 사이트맵에 넣습니다. 블로그는 제목·분류·발췌·태그, 영상은 제목·설명·재생 정보로 검색 대상이 됩니다. 네이버가 제공하는 외부 프레임 속 전문 전체가 홈페이지 텍스트로 검색된다는 보장은 없습니다. 센터 상담에서 반복되는 새로운 질문을 기록해 안내 글을 보완합니다. 지역명만 바꾼 글과 병원으로 오해할 수 있는 표현은 피합니다.
 4. **예약 전 신뢰** — 센터와 코치의 실제 사진, 확인한 경력·자격, 수업 준비물, 취소·변경 방법을 보강합니다. 기존 ‘1만 건 이상’ 문구의 집계 근거도 확인합니다. 사례와 사진은 홈페이지 재게시 범위를 확인한 뒤 노출합니다.
 5. **성과 확인** — 4주마다 브랜드 검색어와 지역·운동 관련 검색어를 나눠 노출·클릭과 방문 페이지를 비교합니다. 이어서 예약·톡톡·전화 버튼 클릭과 실제 신규 예약 수를 별도로 확인합니다. 현재 별도 추적 스크립트를 넣지 않았습니다. 방문자 분석을 붙일 때는 상담 내용과 개인 식별 정보가 수집되지 않도록 설계합니다.
 

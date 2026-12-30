@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { blog, channel, postUrl, visiblePosts } from './feeds.mjs'
+import { guides, guidePath, topicsFor, forGuide, recommendations } from './guides.mjs'
+import { feedXml, sitemapXml } from './discovery.mjs'
+import videoIntros from '../content/video-intros.json' with { type: 'json' }
 import settings from '../content/settings.json' with { type: 'json' }
 
 const { origin, place, instagram, kakaoMap, street, phone, latitude, longitude, booking, talk } = settings
@@ -23,8 +26,12 @@ function fill(html, vars) {
 }
 
 const business = {
-  '@type': 'ExerciseGym', '@id': origin + '/#center', name, url: origin + '/',
-  image: logo, logo, telephone: phone, hasMap: kakaoMap,
+  '@type': ['ExerciseGym', 'Organization'], '@id': origin + '/#center', name, url: origin + '/',
+  image: logo, logo, telephone: phone, description: '서대문구 홍은동에서 1:1 운동관리와 바디케어를 제공하는 예약제 운동센터입니다.',
+  hasMap: kakaoMap,
+  areaServed: { '@type': 'AdministrativeArea', name: '서울특별시 서대문구' },
+  hasOfferCatalog: { '@type': 'OfferCatalog', name: '1:1 관리 프로그램', itemListElement:
+    ['운동관리', '바디케어', '혼합관리'].map(service => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: service } })) },
   address: { '@type': 'PostalAddress', streetAddress: street, addressLocality: '서대문구',
     addressRegion: '서울특별시', addressCountry: 'KR' },
   geo: { '@type': 'GeoCoordinates', latitude, longitude },
@@ -37,8 +44,9 @@ function head({ path, title, description, image, type, schema }) {
     .replaceAll('<', '\\u003c')
   return `<title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}" />
-  <meta name="robots" content="index,follow,max-image-preview:large" />
+  <meta name="robots" content="index,follow,max-image-preview:large,max-video-preview:-1" />
   <link rel="canonical" href="${url}" />
+  <link rel="alternate" type="application/rss+xml" title="가뿐한몸 운동 칼럼과 영상" href="${origin}/rss.xml" />
   <link rel="icon" type="image/webp" href="/assets/logo.webp" />
   <meta name="theme-color" content="#f6f0e6" />
   <meta property="og:site_name" content="${name}" />
@@ -53,11 +61,19 @@ function head({ path, title, description, image, type, schema }) {
   ${schema ? `<script type="application/ld+json">${structured}</script>` : ''}`
 }
 
-const guide = `<a class="guide" href="/columns/shoulder/">
-  <span class="guide-label">어깨 운동 상담</span>
-  <strong>오십견 진료 후, 운동을 시작하기 전에 확인할 세 가지</strong>
-  <span class="guide-more">안내 읽기 →</span>
-</a>`
+const guide = `<nav class="guide-list" aria-label="주제별 운동 상담 안내">
+  ${guides.map((item, i) => `<a href="${guidePath(item)}">
+    <span aria-hidden="true">0${i+1}</span>${esc(item.label)}<span aria-hidden="true">↗</span></a>`).join('')}
+</nav>`
+
+const author = { '@type': 'Organization', '@id': origin + '/#center', name, url: origin + '/' }
+
+function breadcrumb(page) {
+  const items = [['홈', '/'], ['칼럼', '/columns/']]
+  if (page.path !== '/columns/') items.push([page.crumb, page.path])
+  return { '@type': 'BreadcrumbList', itemListElement: items.map(([label, path], i) =>
+    ({ '@type': 'ListItem', position: i + 1, name: label, item: origin + path })) }
+}
 
 const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
 function date(post) {
@@ -103,7 +119,7 @@ function related(posts) {
   </section>`
 }
 
-function postPage(post, list) {
+function postPage(post, list, topicsByPost) {
   const video = post.id.startsWith('youtube-')
   const url = postUrl(post.id)
   const path = link(post)
@@ -114,7 +130,7 @@ function postPage(post, list) {
   const embed = video ? `https://www.youtube-nocookie.com/embed/${post.id.slice(8)}`
     : url.replace('https://blog.naver.com/', 'https://m.blog.naver.com/')
   const common = {
-    url: origin + path, description, inLanguage: 'ko-KR',
+    url: origin + path, description, inLanguage: 'ko-KR', publisher: author,
     ...(tags.length && { keywords: tags.join(', ') })
   }
   const schema = video ? {
@@ -126,7 +142,7 @@ function postPage(post, list) {
     datePublished: post.published, mainEntityOfPage: origin + path, isBasedOn: url, image
   }
   const meta = {
-    path, title: `${post.title} | ${name}`, description, image,
+    path, crumb: post.title, title: `${post.title} | ${name}`, description, image,
     type: video ? 'video.other' : 'article', schema: [schema]
   }
   const topics = tags.map(tag =>
@@ -143,7 +159,9 @@ function postPage(post, list) {
           referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </section>`
 
-  const more = list.filter(other => other.category === post.category && other !== post)
+  const more = recommendations(post, list, topicsByPost)
+  const relevant = topicsByPost.get(post)[0] || guides[0]
+  const next = `<a class="next-guide" href="${guidePath(relevant)}"><span>상담 안내</span>${esc(relevant.heading)} →</a>`
   const body = `<article class="container reading post-reading">
     <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> / <a href="/columns/">칼럼</a> / ${esc(post.category)}</nav>
     <span class="eyebrow">${video ? '유튜브' : '네이버 블로그'} · ${date(post)}</span>
@@ -151,6 +169,7 @@ function postPage(post, list) {
     ${video ? reader : ''}
     ${post.summary ? `<p class="intro">${esc(post.summary)}</p>` : ''}
     ${video ? '' : reader}
+    ${next}
     ${topics ? `<nav class="topics" aria-label="관련 주제">${topics}</nav>` : ''}
     <div class="visit-actions">
       <a class="btn btn-primary" href="${values.talk}" ${external}>운동 상담하기 ↗</a>
@@ -162,11 +181,41 @@ function postPage(post, list) {
   return { meta, body }
 }
 
+function guidePage(item, matches) {
+  const { heading, label, slug, summary, title } = item
+  const path = guidePath(item)
+  const meta = {
+    path, title, description: summary, crumb: label, type: 'article',
+    schema: [{ '@type': 'Article', headline: heading, description: summary, author, publisher: author,
+      inLanguage: 'ko-KR', mainEntityOfPage: origin + path, url: origin + path }]
+  }
+  const more = related(matches)
+  if (slug === 'shoulder') return { meta, body: fill(template('shoulder'), { ...values, related: more }) }
+  const sections = item.sections.map(([heading, content]) => {
+    const text = Array.isArray(content)
+      ? `<ol>${content.map(entry => `<li>${esc(entry)}</li>`).join('')}</ol>`
+      : `<p>${esc(content)}</p>`
+    return `<h2>${esc(heading)}</h2>${text}`
+  }).join('\n')
+  const first = slug === 'first-visit'
+  const body = fill(template('guide'), {
+    ...values, heading: esc(heading), label: esc(label), lead: esc(item.lead), sections, related: more,
+    note: first ? '' : '<aside class="notice">가뿐한몸은 1:1 운동센터입니다. 통증의 진단이나 치료가 필요하다면 의료기관에 먼저 상담해 주세요.</aside>',
+    next: first ? '<a href="/#programs">관리 프로그램 살펴보기 →</a>' : '<a href="/columns/first-visit/">첫 방문 60분 안내 →</a>'
+  })
+  return { meta, body }
+}
+
 export function render(posts, overrides) {
-  const list = visiblePosts(posts, overrides)
+  const list = visiblePosts(posts, overrides).map(post => {
+    const intro = post.id.startsWith('youtube-') && videoIntros[post.id.slice(8)]
+    return intro && !post.summary ? { ...post, summary: intro } : post
+  })
+  const topicsByPost = new Map(list.map(post => [post, topicsFor(post)]))
   const pages = new Map()
   const indexable = []
   function add(page, body) {
+    if (page.path !== '/') page.schema.push(breadcrumb(page))
     indexable.push(page)
     pages.set(page.path.slice(1) + 'index.html', fill(layout, { ...values, head: head(page), body }))
   }
@@ -174,7 +223,7 @@ export function render(posts, overrides) {
   add({
     path: '/', title: '가뿐한몸 운동센터 | 서대문구 홍은동 1:1 운동·바디케어',
     description: '서울 서대문구 홍은동 명지길 113, 3층 가뿐한몸 운동센터. 어깨·목·허리 움직임과 생활 습관을 살피고 1:1 운동관리와 바디케어를 함께합니다. 100% 예약제.',
-    schema: [business, { '@type': 'WebSite', url: origin + '/', name, inLanguage: 'ko-KR' }]
+    schema: [business, { '@type': 'WebSite', url: origin + '/', name, alternateName: '가뿐한몸', publisher: { '@id': business['@id'] }, inLanguage: 'ko-KR' }]
   }, fill(template('home'), { ...values, guide, cards: cards(list.slice(0, 3), 'h3') }))
 
   const options = [...new Set(list.map(post => post.category))].sort((a,b) => a.localeCompare(b, 'ko'))
@@ -185,24 +234,18 @@ export function render(posts, overrides) {
     schema: [{ '@type': 'CollectionPage', name: '가뿐한몸 운동 칼럼과 영상', url: origin + '/columns/' }]
   }, fill(template('columns'), { ...values, guide, cards: cards(list), options }))
 
-  add({
-    path: '/columns/shoulder/', type: 'article',
-    title: '서대문 오십견 운동 상담 | 정형외과 진료 후 준비할 것 · 가뿐한몸',
-    description: '정형외과에서 오십견 진료를 받은 뒤 운동을 다시 시작하고 싶다면 확인할 세 가지와 서대문구 홍은동 1:1 어깨 운동 상담 과정을 살펴보세요.',
-    schema: [{ '@type': 'Article', headline: '오십견 진료 후, 어깨 운동을 다시 시작하려면',
-      author: { '@type': 'Organization', name, url: origin + '/' }, inLanguage: 'ko-KR',
-      mainEntityOfPage: origin + '/columns/shoulder/' }]
-  }, fill(template('shoulder'), { ...values, related: related(list.filter(post => /오십견|어깨/.test(post.title))) }))
+  for (const item of guides) {
+    const { meta, body } = guidePage(item, forGuide(item, list, topicsByPost))
+    add(meta, body)
+  }
 
   for (const post of list) {
-    const { meta, body } = postPage(post, list)
+    const { meta, body } = postPage(post, list, topicsByPost)
     add(meta, body)
   }
   pages.set('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`)
-  pages.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${indexable.map(page => `  <url><loc>${esc(origin + page.path)}</loc></url>`).join('\n')}
-</urlset>\n`)
+  pages.set('sitemap.xml', sitemapXml(indexable))
+  pages.set('rss.xml', feedXml(indexable))
   return { pages, indexable }
 }
 
