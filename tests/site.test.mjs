@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { XMLValidator } from 'fast-xml-parser'
 import { blog, parseFeed, postUrl, visiblePosts, youtubeChannel } from '../scripts/feeds.mjs'
-import { render } from '../scripts/site.mjs'
+import { keywordReport, render } from '../scripts/site.mjs'
 import posts from '../content/posts.json' with { type: 'json' }
 import overrides from '../content/overrides.json' with { type: 'json' }
 import feedHandler from '../api/youtube-feed.js'
@@ -27,7 +27,7 @@ test('RSS strips markup and tracking parameters, normalizes time and deduplicate
   assert.deepEqual(result, [{id:'naver-100', title:'어깨 & 허리', category:'운동',
     summary:'일상 속 움직임', published:'2026-12-26T22:10:00.000Z'}])
   assert.equal(postUrl(result[0].id), blog + '/100')
-  assert.match(render(result, {}).get('columns/index.html'), /2026\. 12\. 27/)
+  assert.match(render(result, {}).pages.get('columns/index.html'), /2026\. 12\. 27/)
 })
 
 test('Atom retains video ID, description and title without hashtags', () => {
@@ -54,7 +54,7 @@ test('pins, categories and hidden items apply to home, archive, related links an
   const ordered = visiblePosts(rows, rule)
   assert.equal(ordered[0].category, '테스트')
   rule[rows[0].id] = {hidden:true}
-  const pages = render(rows, rule)
+  const pages = render(rows, rule).pages
   assert.ok(!pages.has('columns/naver-100/index.html'))
   for (const html of pages.values()) {
     assert.doesNotMatch(html, /naver-100|<script>bad/)
@@ -64,7 +64,7 @@ test('pins, categories and hidden items apply to home, archive, related links an
 })
 
 test('all local HTML links resolve, metadata and sitemap are consistent', () => {
-  const pages = render(posts, overrides)
+  const pages = render(posts, overrides).pages
   const sitemap = pages.get('sitemap.xml')
   assert.equal(XMLValidator.validate(sitemap), true)
   assert.ok(pages.get('robots.txt').includes(settings.origin + '/sitemap.xml'))
@@ -116,7 +116,7 @@ test('uses feed thumbnails only from Naver and the verified video ID', () => {
   for (const invalid of ['https://blogthumb.pstatic.net.example/test.jpg', 'data:image/png,test', 'http://other.example/test.jpg']) {
     assert.equal(parseFeed('naver', rss(item.replace('src="x"', 'src="' + invalid + '"')))[0].thumbnail, undefined)
   }
-  const pages = render([post, ...parseFeed('youtube', atom)], {})
+  const pages = render([post, ...parseFeed('youtube', atom)], {}).pages
   for (const file of ['index.html', 'columns/index.html']) {
     const html = pages.get(file)
     assert.ok(html.includes(url))
@@ -124,12 +124,12 @@ test('uses feed thumbnails only from Naver and the verified video ID', () => {
     assert.doesNotMatch(html, /onerror=/)
     assert.equal(html.match(/referrerpolicy="no-referrer"/g).length, 2)
   }
-  const hidden = render([post], { [post.id]: { hidden: true } })
+  const hidden = render([post], { [post.id]: { hidden: true } }).pages
   for (const html of hidden.values()) assert.ok(!html.includes(url))
 })
 
 test('Instagram is linked only in the footer and every directions link opens the home map', () => {
-  const pages = render(posts, overrides)
+  const pages = render(posts, overrides).pages
   const home = pages.get('index.html')
   assert.match(home, /<section [^>]+id="visit"[\s\S]+<iframe class="visit-map"[^>]+src="\/assets\/kakao-map.html"/)
   assert.ok(home.includes('href="' + settings.kakaoMap + '"'))
@@ -147,7 +147,7 @@ test('Instagram is linked only in the footer and every directions link opens the
 test('public blog and video entries have their own searchable HTML, source, tags and sitemap URLs', () => {
   const blogPost = item.replace('</item>', '<tag>어깨,홍은동운동,어깨</tag></item>')
   const rows = [...parseFeed('naver', rss(blogPost)), ...parseFeed('youtube', atom)]
-  const pages = render(rows, {})
+  const pages = render(rows, {}).pages
   const sitemap = pages.get('sitemap.xml')
   assert.equal(sitemap.match(/<loc>/g).length, 5)
   for (const row of rows) {
@@ -173,8 +173,8 @@ test('an updated RSS snapshot removes deleted posts from links, detail HTML and 
   const first = parseFeed('naver', rss(item))
   const added = item.replace('/100?', '/200?').replace('어깨 &amp; 허리', '새로운 글')
   const second = parseFeed('naver', rss(added))
-  const before = render(first, {})
-  const after = render(second, {})
+  const before = render(first, {}).pages
+  const after = render(second, {}).pages
   assert.ok(before.has('columns/naver-100/index.html'))
   assert.ok(after.has('columns/naver-200/index.html'))
   assert.ok(!after.has('columns/naver-100/index.html'))
@@ -183,4 +183,16 @@ test('an updated RSS snapshot removes deleted posts from links, detail HTML and 
   const empty = rss('<title>가뿐한몸</title><link>' + blog + '</link><generator>Naver Blog</generator><pubDate>Sun, 27 Dec 2026 07:10:00 +0900</pubDate>')
   assert.deepEqual(parseFeed('naver', empty), [])
   assert.throws(() => parseFeed('naver', empty.replace(blog, 'https://other.example')))
+})
+
+test('Actions report mirrors sitemap titles, skips hidden items and escapes feed markup', () => {
+  const post = { ...parseFeed('naver', rss(item))[0], tags: ['어깨', '<img>'] }
+  const [video] = parseFeed('youtube', atom)
+  const { indexable } = render([post, video], { [video.id]: { hidden: true } })
+  const report = keywordReport(indexable)
+  assert.equal(indexable.length, 4)
+  assert.equal(report.match(/<a href=/g).length, 4)
+  assert.match(report, /어깨 &amp; 허리/)
+  assert.match(report, /어깨, &lt;img&gt;/)
+  assert.doesNotMatch(report, /<img>|youtube-ab-cdefgHIJ/)
 })

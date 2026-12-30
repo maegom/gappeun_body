@@ -1,12 +1,12 @@
-import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import posts from '../content/posts.json' with { type: 'json' }
 import overrides from '../content/overrides.json' with { type: 'json' }
-import { render } from './site.mjs'
+import { keywordReport, render } from './site.mjs'
 
 const out = fileURLToPath(new URL('../dist/', import.meta.url))
-const pages = render(posts, overrides)
+const { pages, indexable } = render(posts, overrides)
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out)
 cpSync('assets', join(out, 'assets'), { recursive: true })
@@ -19,3 +19,6 @@ for (const [path, content] of pages) {
   writeFileSync(target, content)
 }
 console.log(`${pages.size - 2} HTML pages, sitemap.xml and robots.txt built in dist/`)
+if (process.env.GITHUB_STEP_SUMMARY) {
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, keywordReport(indexable))
+}

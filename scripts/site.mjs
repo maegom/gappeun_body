@@ -167,7 +167,7 @@ export function render(posts, overrides) {
   const pages = new Map()
   const indexable = []
   function add(page, body) {
-    indexable.push(origin + page.path)
+    indexable.push(page)
     pages.set(page.path.slice(1) + 'index.html', fill(layout, { ...values, head: head(page), body }))
   }
 
@@ -201,7 +201,26 @@ export function render(posts, overrides) {
   pages.set('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`)
   pages.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${indexable.map(url => `  <url><loc>${esc(url)}</loc></url>`).join('\n')}
+${indexable.map(page => `  <url><loc>${esc(origin + page.path)}</loc></url>`).join('\n')}
 </urlset>\n`)
-  return pages
+  return { pages, indexable }
+}
+
+// Use the same page records for the public sitemap and the operator's Actions report.
+export function keywordReport(indexable) {
+  const rows = indexable.map(({ path, title, description, schema }) => {
+    const { '@type': type, keywords } = schema[0]
+    const source = type === 'VideoObject' ? '유튜브' : type === 'BlogPosting' ? '블로그' : '홈페이지'
+    const terms = source === '홈페이지' ? description : keywords || '—'
+    const link = '<a href="' + esc(origin + path) + '">' + esc(title) + '</a>'
+    return '<tr><td>' + source + '</td><td>' + link + '</td><td>' + esc(terms) + '</td></tr>'
+  })
+  return [
+    '### 사이트맵에 포함된 ' + rows.length + '개 페이지',
+    '각 페이지의 제목과 원문 태그입니다. 홈페이지 자체 제작 글에는 페이지 설명을 표시합니다.',
+    '실제 노출 검색어와 클릭 수는 Google Search Console과 네이버 서치어드바이저에서 확인하세요.',
+    '',
+    '<table><thead><tr><th>출처</th><th>페이지 제목</th><th>원문 태그 또는 페이지 설명</th></tr></thead><tbody>',
+    ...rows, '</tbody></table>', ''
+  ].join('\n')
 }

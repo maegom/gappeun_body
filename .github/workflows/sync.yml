@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/sync.yml'
+      - 'scripts/build.mjs'
+      - 'scripts/site.mjs'
       - 'scripts/feeds.mjs'
       - 'scripts/sync.mjs'
       - 'content/settings.json'
