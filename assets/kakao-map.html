@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>가뿐한몸 운동센터 위치 · 카카오맵</title>
+  <style>
+    body { margin: 0; background: #fffdf8; }
+    .fallback {
+      position: absolute; inset: 0; display: grid; place-content: center;
+      color: #465a32; font: 600 16px system-ui, sans-serif;
+    }
+    body:has(.root_daum_roughmap:not(:empty)) .fallback { display: none; }
+  </style>
+</head>
+<body>
+  <a class="fallback" target="_blank" rel="noopener" href="https://place.map.kakao.com/390332267">카카오맵에서 위치 보기 ↗</a>
+  <div id="daumRoughmapContainer1798611049215" class="root_daum_roughmap root_daum_roughmap_landing"></div>
+  <script charset="UTF-8" class="daum_roughmap_loader_script" src="https://t1.kakaocdn.net/kakaomapweb/roughmap/loader/prod/roughmapLoader.js"></script>
+  <script>
+    if (window.daum?.roughmap?.Lander) {
+      const { innerWidth: width, innerHeight: height } = window;
+      new daum.roughmap.Lander({
+        timestamp: '1798611049215',
+        key: '7ktoraytwy2',
+        mapWidth: String(width),
+        mapHeight: String(height - 32)
+      }).render();
+
+      // Recenter the Kakao embed after a layout change, including phone rotation.
+      let timer;
+      window.addEventListener('resize', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (innerWidth !== width || innerHeight !== height) location.reload();
+        }, 250);
+      });
+    }
+  </script>
+</body>
+</html>

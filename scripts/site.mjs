@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { blog, channel, postUrl, visiblePosts } from './feeds.mjs'
 import settings from '../content/settings.json' with { type: 'json' }
 
-const { origin, place, street, phone, latitude, longitude, booking, talk } = settings
+const { origin, place, instagram, kakaoMap, street, phone, latitude, longitude, booking, talk } = settings
 const name = '가뿐한몸 운동센터'
 const logo = origin + '/assets/logo.webp'
 const external = 'target="_blank" rel="noopener"'
@@ -11,7 +11,8 @@ const layout = template('layout')
 const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 const values = Object.fromEntries(Object.entries({
-  talk, booking, place, street, phone, tel: phone.replaceAll('-', ''), blog, channel
+  talk, booking, instagram, instagramHandle: new URL(instagram).pathname.split('/')[1],
+  kakaoMap, street, phone, tel: phone.replaceAll('-', ''), blog, channel
 }).map(([key, val]) => [key, esc(val)]))
 
 function fill(html, vars) {
@@ -23,11 +24,11 @@ function fill(html, vars) {
 
 const business = {
   '@type': 'ExerciseGym', '@id': origin + '/#center', name, url: origin + '/',
-  image: logo, logo, telephone: phone, hasMap: place,
+  image: logo, logo, telephone: phone, hasMap: kakaoMap,
   address: { '@type': 'PostalAddress', streetAddress: street, addressLocality: '서대문구',
     addressRegion: '서울특별시', addressCountry: 'KR' },
   geo: { '@type': 'GeoCoordinates', latitude, longitude },
-  sameAs: [blog, channel, place]
+  sameAs: [blog, channel, place, instagram]
 }
 
 function head({ path, title, description, noindex, type, schema }) {
@@ -65,6 +66,13 @@ function date(post) {
 }
 
 const link = post => `/columns/${post.id}/`
+function thumbnail(post) {
+  const video = post.id.startsWith('youtube-')
+  const url = video ? 'https://i.ytimg.com/vi/' + post.id.slice(8) + '/hqdefault.jpg' : post.thumbnail
+  const image = url ? '<img src="' + esc(url) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />' : ''
+  return '<div class="thumbnail" aria-hidden="true">' + image + (video ? '<span class="play"></span>' : '') + '</div>'
+}
+
 function cards(posts, tag = 'h2') {
   return posts.map(post => {
     const source = post.id.split('-')[0]
@@ -72,6 +80,7 @@ function cards(posts, tag = 'h2') {
     const label = video ? '유튜브' : '네이버 블로그'
     return `<a class="note-card" data-category="${esc(post.category)}" data-source="${source}" href="${link(post)}">
       <div>
+        ${thumbnail(post)}
         <div class="meta"><span class="tag">${post.pin ? '고정 · ' : ''}${esc(post.category)}</span>${date(post)}</div>
         <${tag}>${esc(post.title)}</${tag}>
         ${post.summary ? `<p>${esc(post.summary)}</p>` : ''}

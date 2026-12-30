@@ -22,13 +22,24 @@ function clean(value) {
 }
 
 function excerpt(value) {
-  const text = clean(value?.split?.(/(?:👉|📢|https?:\/\/|일상에 불편함 없이|자세한 내용은 본편)/)[0])
+  const text = clean(value).split(/(?:👉|📢|https?:\/\/|일상에 불편함 없이|자세한 내용은 본편)/)[0].trim()
     .replace(/^안녕하세요[.!, ]*임선생입니다[. ]*/, '')
   if (text.length <= 105) return text
   const start = text.slice(0, 104)
   const sentence = [...start.matchAll(/(?<!\d)[.!?]["'”’]?(?=\s|$)/gu)].at(-1)
   if (sentence?.index > 44) return start.slice(0, sentence.index + sentence[0].length)
   return start.replace(/\s+\S*$/, '').replace(/[,.\s]+$/, '') + '…'
+}
+
+// Only keep the public preview supplied in the blog RSS, never arbitrary image hosts.
+function naverThumbnail(description) {
+  if (typeof description !== 'string') return
+  const src = description.match(/<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/i)?.[1]
+  if (!src) return
+  const url = URL.parse(decodeHTML(src))
+  if (url?.origin === 'https://blogthumb.pstatic.net' && !url.username && !url.password) {
+    return url.href
+  }
 }
 
 function readEntry(source, item) {
@@ -38,6 +49,7 @@ function readEntry(source, item) {
     if (item['yt:channelId'] !== youtubeChannel || !/^[\w-]{11}$/.test(externalId)) return
   } else if (!/^\d+$/.test(externalId) || (item.guid || item.link).split('?')[0] !== `${blog}/${externalId}`) return
 
+  const thumbnail = video ? null : naverThumbnail(item.description)
   const title = clean(item.title).replace(/(?:\s+#[^\s]+)+$/, '').trim()
   const date = Date.parse(video ? item.published : item.pubDate)
   if (!title || !Number.isFinite(date)) return
@@ -46,6 +58,7 @@ function readEntry(source, item) {
     title,
     published: new Date(date).toISOString(),
     category: video ? '운동 영상' : clean(item.category) || '센터 소식',
+    ...(thumbnail && { thumbnail }),
     summary: excerpt(video ? item['media:group']?.['media:description'] : item.description)
   }
 }

@@ -107,3 +107,39 @@ test('YouTube fallback accepts only configured valid Atom, rejects query URLs an
   assert.equal(reply.body, atom)
   assert.equal(reply.headers['X-Robots-Tag'], 'noindex')
 })
+
+test('uses feed thumbnails only from Naver and the verified video ID', () => {
+  const url = 'https://blogthumb.pstatic.net/images/sample.jpg?type=s3'
+  const [post] = parseFeed('naver', rss(item.replace('src="x"', 'src="' + url + '"')))
+  assert.equal(post.thumbnail, url)
+  assert.equal(post.summary, '일상 속 움직임')
+  for (const invalid of ['https://blogthumb.pstatic.net.example/test.jpg', 'data:image/png,test', 'http://other.example/test.jpg']) {
+    assert.equal(parseFeed('naver', rss(item.replace('src="x"', 'src="' + invalid + '"')))[0].thumbnail, undefined)
+  }
+  const pages = render([post, ...parseFeed('youtube', atom)], {})
+  for (const file of ['index.html', 'columns/index.html']) {
+    const html = pages.get(file)
+    assert.ok(html.includes(url))
+    assert.ok(html.includes('https://i.ytimg.com/vi/ab-cdefgHIJ/hqdefault.jpg'))
+    assert.doesNotMatch(html, /onerror=/)
+    assert.equal(html.match(/referrerpolicy="no-referrer"/g).length, 2)
+  }
+  const hidden = render([post], { [post.id]: { hidden: true } })
+  for (const html of hidden.values()) assert.ok(!html.includes(url))
+})
+
+test('Instagram is linked only in the footer and every directions link opens the home map', () => {
+  const pages = render(posts, overrides)
+  const home = pages.get('index.html')
+  assert.match(home, /<section [^>]+id="visit"[\s\S]+<iframe class="visit-map"[^>]+src="\/assets\/kakao-map.html"/)
+  assert.ok(home.includes('href="' + settings.kakaoMap + '"'))
+  for (const [file, html] of pages) {
+    if (!file.endsWith('.html')) continue
+    assert.equal(html.match(/href="\/#visit">오시는 길<\/a>/g).length, 4)
+    assert.ok(!html.includes('href="' + settings.place + '"'))
+    const footer = html.split('<footer>')[1].split('</footer>')[0]
+    assert.ok(footer.includes('href="' + settings.instagram + '"'))
+    assert.ok(!html.split('<main')[1].split('</main>')[0].includes('instagram.com'))
+    assert.equal(html.includes('class="visit-map"'), file === 'index.html')
+  }
+})

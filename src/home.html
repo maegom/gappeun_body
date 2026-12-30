@@ -203,18 +203,21 @@
       </div>
     </section>
 
-    <section class="section visit" id="visit">
+    <section class="section visit" id="visit" aria-labelledby="visit-title">
       <div class="container visit-grid">
-        <div>
+        <div class="visit-copy">
           <span class="eyebrow">오시는 길</span>
-          <h2 class="section-title">홍은동에서<br />만나요.</h2>
-        </div>
-        <div>
-          <h3>가뿐한몸 운동센터</h3>
+          <h2 class="section-title" id="visit-title">가뿐한몸 운동센터</h2>
           <address>서울특별시 서대문구 {{street}} (홍은동)<br /><a href="tel:{{tel}}">{{phone}}</a></address>
-          <p>한 시간에 한 분씩 예약을 받습니다. 건물에 차량 한 대를 주차할 수 있어요. 예약하실 때 주차 가능 여부를 확인해 주세요.</p>
+        </div>
+        <iframe class="visit-map" loading="lazy" title="카카오맵으로 보는 가뿐한몸 운동센터 위치" src="/assets/kakao-map.html" width="640" height="392"></iframe>
+        <div class="visit-info">
+          <dl class="travel">
+            <dt>버스</dt><dd>명지중고등학교 정류장에서 도보 약 3분</dd>
+            <dt>주차</dt><dd>건물 내 1대 가능해요. 예약하실 때 주차 가능 여부를 확인해 주세요.</dd>
+          </dl>
           <div class="visit-actions">
-            <a class="btn btn-primary" href="{{place}}" target="_blank" rel="noopener">네이버 지도 ↗</a>
+            <a class="btn btn-primary" href="{{kakaoMap}}" target="_blank" rel="noopener">카카오맵 열기 ↗</a>
             <a class="btn btn-ghost" href="{{booking}}" target="_blank" rel="noopener">네이버 예약 ↗</a>
           </div>
         </div>

@@ -175,11 +175,25 @@ img { max-width: 100%; display: block; }
 .notes { background:var(--paper); }
 .notes-head { display:flex; justify-content:space-between; align-items:end; gap:30px; }
 .notes-grid { margin-top:52px; display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-.note-card { padding:28px; min-height:320px; border-radius:26px; background:#fbf8f1; border:1px solid var(--line); display:flex; flex-direction:column; justify-content:space-between; transition:.25s ease; }
+.note-card { --inset: 24px; overflow: hidden; padding: 0 var(--inset) var(--inset); border-radius:26px; background:#fbf8f1; border:1px solid var(--line); display:flex; flex-direction:column; justify-content:space-between; transition:.25s ease; }
 .note-card:hover { transform:translateY(-5px); box-shadow:var(--shadow); background:#fff; }
 .note-card .tag { color:var(--olive); font-size:12px; font-weight:900; letter-spacing:.1em; }
-.note-card :is(h2,h3) { margin:18px 0 12px; font-size:25px; line-height:1.35; letter-spacing:-.04em; }
-.note-card p { color:var(--muted); margin:0; font-size:15px; }
+.note-card :is(h2,h3) { margin:14px 0 10px; font-size:23px; line-height:1.35; letter-spacing:-.04em; }
+.note-card p {
+  color: var(--muted); margin: 0; font-size: 15px; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.thumbnail {
+  position: relative; overflow: hidden; aspect-ratio: 16 / 9; margin: 0 calc(-1 * var(--inset)) 20px;
+  background: #f5f0e8 url('/assets/logo.webp') center / auto 100% no-repeat;
+}
+.thumbnail img { width: 100%; height: 100%; object-fit: cover; transition: transform .32s ease; }
+.note-card:hover .thumbnail img { transform: scale(1.025); }
+.play {
+  display: grid; place-items: center; position: absolute; right: 14px; bottom: 14px;
+  width: 40px; height: 40px; border: 1px solid #ffffff80; border-radius: 50%; background: #171916b8;
+}
+.play::after { content: ""; margin-left: 3px; border-left: 12px solid white; border-block: 7px solid transparent; }
 .note-card .more { display:flex; justify-content:space-between; align-items:center; margin-top:28px; font-weight:900; font-size:14px; }
 
 /* FAQ */
@@ -238,7 +252,7 @@ footer { background:#20221e; color:#e9e9e4; padding:54px 0 88px; }
   .program-grid { grid-template-columns:1fr 1fr; }
   .program-card.main { grid-column:1 / -1; }
   .notes-grid { grid-template-columns:1fr 1fr; }
-  .notes .note-card:last-child { grid-column:1 / -1; }
+  .notes .note-card:last-child { grid-column: 1 / -1; max-width: 500px; justify-self: center; width: 100%; }
   .cta-box { grid-template-columns:1fr; padding:52px; }
   .footer-grid { grid-template-columns:1fr; }
 }
@@ -268,6 +282,7 @@ footer { background:#20221e; color:#e9e9e4; padding:54px 0 88px; }
   .step h3 { margin:2px 0 7px; }
   .step p { grid-column:2; }
   .program-card.main, .notes .note-card:last-child { grid-column:auto; }
+  .notes .note-card:last-child { max-width: none; }
   .program-card { min-height:330px; }
   .coach-visual { min-height:430px; padding:28px; }
   .coach-visual blockquote { font-size:23px; }
@@ -323,14 +338,21 @@ html { scroll-padding-top: 82px; }
 :focus-visible { outline: 3px solid #8c6540; outline-offset: 4px; }
 .mobile-menu { max-height: calc(100dvh - 165px); overflow-y: auto; }
 a[href^="tel:"] { white-space: nowrap; }
-.footer-links { max-width: 470px; }
+.footer-links { max-width: 470px; align-items: center; column-gap: 20px; row-gap: 12px; }
+.footer-links a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+.insta-link { display: inline-flex; align-items: center; gap: 6px; }
 .brand.only-logo { gap: 8px; font-size: 17px; }
 details a, .reference a, .visit address a { color: #4d6138; text-decoration: underline; text-underline-offset: 4px; }
 .visit { background: var(--olive-pale); }
-.visit-grid { display: grid; grid-template-columns: 5fr 6fr; gap: 36px; align-items: center; }
-.visit h3 { margin: 0 0 10px; font-size: 26px; letter-spacing: -.04em; }
-.visit address { font-size: 19px; font-style: normal; line-height: 1.85; }
-.visit p { color: #505548; max-width: 480px; }
+.visit-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 48px; grid-template-rows: auto auto; }
+.visit-copy { align-self: end; }
+.visit-info { align-self: start; }
+.visit-copy .section-title { font-size: clamp(32px, 3.7vw, 46px); line-height: 1.25; }
+.visit address { margin-top: 16px; font-size: 18px; font-style: normal; line-height: 1.75; }
+.travel { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 22px 0 0; padding-top: 20px; border-top: 1px solid var(--line); font-size: 15px; }
+.travel dt { color: #465a32; font-weight: 800; }
+.travel dd { margin: 0; color: #505548; }
+.visit-map { display: block; grid-area: 1 / 2 / 3 / 3; align-self: center; width: 100%; height: 392px; border: 0; border-radius: 18px; box-shadow: var(--shadow); background: var(--paper); }
 .visit-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .guide {
   display: flex; align-items: center; gap: 24px; padding: 26px 30px;
@@ -377,17 +399,27 @@ details a, .reference a, .visit address a { color: #4d6138; text-decoration: und
 .related h2 { margin: 0; }
 @media (max-width: 1000px) {
   .guide { align-items: start; flex-direction: column; gap: 10px; padding: 24px; }
-  .visit-grid { grid-template-columns: 1fr; }
+  .visit-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .visit-map { grid-area: auto; }
+  .travel { margin: 0; border: none; padding: 0; }
 }
 @media (max-width: 680px) {
   .archive, .reading { padding-top: 96px; padding-bottom: 54px; }
   .crumb { margin-bottom: 24px; }
   .intro, .reading { font-size: 17px; }
+  .visit { padding-block: 34px 56px; }
+  .visit-grid { gap: 20px; }
+  .visit-map { height: 300px; border-radius: 14px; }
+  .visit address { margin-top: 10px; font-size: 16px; }
+  .visit-copy .section-title { margin-top: 8px; }
+  .travel { gap: 8px 14px; }
+  .visit .visit-actions { gap: 8px; margin-top: 20px; }
+  .visit .btn { flex: 1; min-height: 48px; }
   .reading .btn, .visit .btn { font-size: 15px; padding: 0 16px; }
   .filter-bar { gap: 10px; margin-top: 26px; }
   .filter-bar label { flex-basis: 42%; }
   .filter-bar .search { flex-basis: 100%; }
-  .note-card { min-height: 245px; padding: 22px; }
+  .note-card { --inset: 20px; }
   .note-card :is(h2,h3) { font-size: 22px; }
   .guide { margin-top: 26px; }
   .hero h1 { font-size: clamp(42px, 13.4vw, 60px); }
