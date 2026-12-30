@@ -240,6 +240,7 @@ test('IndexNow verifies live ownership and sitemap before submitting changed and
   const second = parseFeed('naver', rss(item.replace('/100?', '/200?')))
   const before = render(first, {}).pages
   const after = render(second, {}).pages
+  assert.equal(after.get(settings.indexNowKey + '.txt'), settings.indexNowKey)
   const send = t.mock.method(globalThis, 'fetch', async () => new Response('wrong'))
   await notify(before, before)
   assert.equal(send.mock.callCount(), 0)

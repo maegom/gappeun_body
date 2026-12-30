@@ -244,6 +244,8 @@ export function render(posts, overrides) {
     add(meta, body)
   }
   pages.set('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`)
+  if (!/^[0-9a-f-]{8,128}$/i.test(settings.indexNowKey)) throw Error('잘못된 IndexNow 소유 확인값')
+  pages.set(settings.indexNowKey + '.txt', settings.indexNowKey)
   pages.set('sitemap.xml', sitemapXml(indexable))
   pages.set('rss.xml', feedXml(indexable))
   return { pages, indexable }

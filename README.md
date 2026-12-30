@@ -80,7 +80,7 @@ npm run preview
 - [상담 안내](content/guides.json)에는 첫 방문, 어깨, 허리, 고관절, 학생 자세, 시니어 운동의 제목·설명·본문이 있습니다. 기존 어깨 본문은 [별도 템플릿](src/shoulder.html)에서 편집합니다. 피드에 글이 없어도 상담 안내 주소는 유지됩니다. [주제 연결 규칙](scripts/guides.mjs)에 따라 비슷한 글과 영상을 안내 페이지에서 볼 수 있습니다.
 - [영상 소개문](content/video-intros.json)은 유튜브에서 주제 설명이 오지 않는 일부 영상에만 사용합니다. 원본에 설명을 추가하면 원본을 우선하고, 피드에서 영상을 내리면 별도 페이지도 사라집니다.
 - [사이트맵](https://gabunbody.com/sitemap.xml)은 공개된 페이지의 대표 주소와 영상 재생 정보도 제공합니다. [RSS](https://gabunbody.com/rss.xml)는 공개 칼럼과 영상의 홈페이지 주소, 제목, 소개와 원본 발행일을 발행일 순으로 제공합니다. 발행일을 페이지 수정일로 사용하지 않습니다. 페이지 이동 경로와 지역 사업자 정보는 JSON-LD로 제공됩니다.
-- [IndexNow 알림 기록](https://github.com/maegom/gappeun_body/actions/workflows/indexnow.yml)에서 Vercel의 운영 배포 성공에 이어 실행된 작업을 확인합니다. 직전 커밋과 비교해 추가·수정·삭제된 페이지를 [네이버 IndexNow](https://searchadvisor.naver.com/guide/indexnow-about)에 알립니다. 관련 카드만 바뀐 상세 페이지는 제외합니다. 미리보기와 GitHub Pages 이벤트는 건너뜁니다. 200은 접수 완료, 202는 소유 확인 중입니다. 색인 여부와 검색 순위는 각 검색 도구에서 별도로 확인하세요.
+- [IndexNow 알림 기록](https://github.com/maegom/gappeun_body/actions/workflows/indexnow.yml)에서 Vercel의 운영 배포 성공에 이어 실행된 작업을 확인합니다. 마지막 알림 성공 시점과 비교해 추가·수정·삭제된 페이지를 [네이버 IndexNow](https://searchadvisor.naver.com/guide/indexnow-about)에 알립니다. 관련 카드만 바뀐 상세 페이지는 제외합니다. 미리보기와 GitHub Pages 이벤트는 건너뜁니다. 200은 접수 완료, 202는 소유 확인 중입니다. 색인 여부와 검색 순위는 각 검색 도구에서 별도로 확인하세요.
 - 설정의 indexNowKey는 도메인 루트에 같은 이름의 txt 파일로 게시해야 하는 공개 확인값입니다. 비밀번호나 개인 API 키를 넣지 마세요. [네이버 확인 파일 안내](https://searchadvisor.naver.com/guide/indexnow-api-key)
 
 ## 검색과 운영 우선순위

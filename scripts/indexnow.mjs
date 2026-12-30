@@ -13,7 +13,7 @@ function content(pages) {
     const body = html.split('<main id="top">')[1]?.split('</main>')[0]
     if (!heading || !body) throw Error('페이지 본문 확인 필요 ' + path)
     // A rotation of the three suggested cards alone is not a new article.
-    result.set(origin + '/' + path.slice(0, -10), heading + body.split('<section class="container related">')[0])
+    result.set(origin + '/' + path.slice(0, -'index.html'.length), heading + body.split('<section class="container related">')[0])
   }
   return result
 }
@@ -30,7 +30,7 @@ export async function notify(before, after) {
   if (urlList.some(url => !url.startsWith(origin + '/') || new URL(url).origin !== origin)) throw Error('도메인 확인 필요')
   for (const [url, expected] of [[keyLocation, key], [origin + '/sitemap.xml', after.get('sitemap.xml')]]) {
     const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
-    if (!res.ok || await res.text() !== expected) throw Error('운영 배포 확인 필요 ' + url)
+    if (!res.ok || await res.text() !== expected) throw Error('운영 배포 확인 필요 HTTP ' + res.status + ' ' + new URL(url).pathname)
   }
   const response = await fetch('https://searchadvisor.naver.com/indexnow', {
     method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },

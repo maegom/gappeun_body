@@ -2,7 +2,6 @@ import { appendFileSync, cpSync, mkdirSync, readdirSync, rmSync, writeFileSync }
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import posts from '../content/posts.json' with { type: 'json' }
-import settings from '../content/settings.json' with { type: 'json' }
 import overrides from '../content/overrides.json' with { type: 'json' }
 import { keywordReport, render } from './site.mjs'
 
