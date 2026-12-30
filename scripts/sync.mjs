@@ -2,6 +2,8 @@ import { appendFile, readFile, writeFile, rename } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { sources, parseFeed, newest } from './feeds.mjs'
 
+import settings from '../content/settings.json' with { type: 'json' }
+
 const path = 'content/posts.json'
 
 async function report(source, posts, state) {
@@ -41,7 +43,9 @@ const previous = JSON.parse(await readFile(path, 'utf8').catch(error => {
 
 const results = await Promise.all(Object.entries(sources).map(async ([source, urls]) => {
   try {
-    const posts = await fetchFeed(source, urls)
+    const endpoints = source === 'youtube' && process.env.GITHUB_ACTIONS === 'true'
+      ? [...urls, settings.origin + '/api/youtube-feed/'] : urls
+    const posts = await fetchFeed(source, endpoints)
     await report(source, posts, '수집 성공')
     return posts
   } catch (error) {

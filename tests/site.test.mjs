@@ -5,7 +5,8 @@ import { blog, parseFeed, postUrl, visiblePosts, youtubeChannel } from '../scrip
 import { render } from '../scripts/site.mjs'
 import posts from '../content/posts.json' with { type: 'json' }
 import overrides from '../content/overrides.json' with { type: 'json' }
-import { default as settings } from '../content/settings.json' with { type: 'json' }
+import feedHandler from '../api/youtube-feed.js'
+import settings from '../content/settings.json' with { type: 'json' }
 
 const item = `<item>
   <title><![CDATA[어깨 &amp; 허리]]></title>
@@ -83,4 +84,26 @@ test('all local HTML links resolve, metadata and sitemap are consistent', () => 
       if (hash) assert.ok(target.includes(`id="${hash}"`), hash)
     }
   }
+})
+
+test('YouTube fallback accepts only configured valid Atom, rejects query URLs and does not cache failure', async t => {
+  const reply = {
+    headers: {},
+    setHeader(k, v) { this.headers[k] = v },
+    status(status) { this.code = status; return this },
+    end(body) { this.body = body }
+  }
+  const req = { method: 'GET', url: '/api/youtube-feed/' }
+  const mock = t.mock.method(globalThis, 'fetch', async () => new Response('<html>Unavailable</html>'))
+  await feedHandler({ ...req, url: req.url + '?channel_id=other' }, reply)
+  assert.equal(reply.code, 400)
+  assert.equal(mock.mock.callCount(), 0)
+  await feedHandler(req, reply)
+  assert.equal(reply.code, 503)
+  assert.equal(reply.headers['Cache-Control'], 'no-store')
+  mock.mock.mockImplementation(async () => new Response(atom))
+  await feedHandler(req, reply)
+  assert.equal(reply.code, 200)
+  assert.equal(reply.body, atom)
+  assert.equal(reply.headers['X-Robots-Tag'], 'noindex')
 })

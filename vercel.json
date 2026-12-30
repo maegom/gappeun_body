@@ -15,5 +15,8 @@
       "destination": "https://gabunbody.com/:path",
       "permanent": true
     }
+  ],
+  "regions": [
+    "icn1"
   ]
 }
