@@ -7,7 +7,7 @@ import settings from '../content/settings.json' with { type: 'json' }
 const path = 'content/posts.json'
 
 async function report(source, posts, state) {
-  const latest = posts[0].published.slice(0, 10)
+  const latest = posts[0]?.published.slice(0, 10) ?? '없음'
   const message = [source, state, posts.length + '건', '최근 발행 ' + latest].join(' · ')
   console.log(message)
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -51,7 +51,7 @@ const results = await Promise.all(Object.entries(sources).map(async ([source, ur
   } catch (error) {
     const cached = previous.filter(post => post.id.startsWith(source + '-'))
     console.warn(`::warning::${error.message}. 기존 ${cached.length}건 유지`)
-    if (!cached.length) throw error
+    if (!cached.length && !previous.length) throw error
     await report(source, cached, '수집 지연, 이전 데이터 유지')
     return cached
   }

@@ -31,13 +31,13 @@ const business = {
   sameAs: [blog, channel, place, instagram]
 }
 
-function head({ path, title, description, noindex, type, schema }) {
+function head({ path, title, description, image, type, schema }) {
   const url = origin + path
   const structured = JSON.stringify({ '@context': 'https://schema.org', '@graph': schema })
     .replaceAll('<', '\\u003c')
   return `<title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}" />
-  <meta name="robots" content="${noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large'}" />
+  <meta name="robots" content="index,follow,max-image-preview:large" />
   <link rel="canonical" href="${url}" />
   <link rel="icon" type="image/webp" href="/assets/logo.webp" />
   <meta name="theme-color" content="#f6f0e6" />
@@ -47,9 +47,9 @@ function head({ path, title, description, noindex, type, schema }) {
   <meta property="og:title" content="${esc(title)}" />
   <meta property="og:description" content="${esc(description)}" />
   <meta property="og:url" content="${url}" />
-  <meta property="og:image" content="${logo}" />
-  <meta property="og:image:alt" content="${name} 로고" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="${esc(image || logo)}" />
+  <meta property="og:image:alt" content="${image ? esc(title) : name + ' 로고'}" />
+  <meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}" />
   ${schema ? `<script type="application/ld+json">${structured}</script>` : ''}`
 }
 
@@ -66,9 +66,14 @@ function date(post) {
 }
 
 const link = post => `/columns/${post.id}/`
+
+const thumbnailUrl = post => post.id.startsWith('youtube-')
+  ? 'https://i.ytimg.com/vi/' + post.id.slice(8) + '/hqdefault.jpg'
+  : post.thumbnail
+
 function thumbnail(post) {
   const video = post.id.startsWith('youtube-')
-  const url = video ? 'https://i.ytimg.com/vi/' + post.id.slice(8) + '/hqdefault.jpg' : post.thumbnail
+  const url = thumbnailUrl(post)
   const image = url ? '<img src="' + esc(url) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />' : ''
   return '<div class="thumbnail" aria-hidden="true">' + image + (video ? '<span class="play"></span>' : '') + '</div>'
 }
@@ -78,7 +83,7 @@ function cards(posts, tag = 'h2') {
     const source = post.id.split('-')[0]
     const video = source === 'youtube'
     const label = video ? '유튜브' : '네이버 블로그'
-    return `<a class="note-card" data-category="${esc(post.category)}" data-source="${source}" href="${link(post)}">
+    return `<a class="note-card" data-tags="${esc(post.tags?.join(' ') || '')}" data-category="${esc(post.category)}" data-source="${source}" href="${link(post)}">
       <div>
         ${thumbnail(post)}
         <div class="meta"><span class="tag">${post.pin ? '고정 · ' : ''}${esc(post.category)}</span>${date(post)}</div>
@@ -98,25 +103,63 @@ function related(posts) {
   </section>`
 }
 
-function detail(post, posts) {
-  const url = postUrl(post.id)
+function postPage(post, list) {
   const video = post.id.startsWith('youtube-')
+  const url = postUrl(post.id)
+  const path = link(post)
   const title = esc(post.title)
-  const more = posts.filter(other => other.category === post.category && other !== post)
-  const player = video ? `<iframe title="${title}" src="https://www.youtube-nocookie.com/embed/${post.id.slice(8)}"
-      loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>` : ''
-  return `<article class="container reading">
+  const image = thumbnailUrl(post)
+  const tags = post.tags ?? []
+  const description = post.summary || `${name}의 ${post.category} · ${post.title}`
+  const embed = video ? `https://www.youtube-nocookie.com/embed/${post.id.slice(8)}`
+    : url.replace('https://blog.naver.com/', 'https://m.blog.naver.com/')
+  const common = {
+    url: origin + path, description, inLanguage: 'ko-KR',
+    ...(tags.length && { keywords: tags.join(', ') })
+  }
+  const schema = video ? {
+    ...common, '@type': 'VideoObject', name: post.title, thumbnailUrl: image,
+    embedUrl: embed, uploadDate: post.published, sameAs: url
+  } : {
+    ...common, '@type': 'BlogPosting', headline: post.title,
+    author: { '@type': 'Organization', name, url: blog }, articleSection: post.category,
+    datePublished: post.published, mainEntityOfPage: origin + path, isBasedOn: url, image
+  }
+  const meta = {
+    path, title: `${post.title} | ${name}`, description, image,
+    type: video ? 'video.other' : 'article', schema: [schema]
+  }
+  const topics = tags.map(tag =>
+    `<a href="/columns/?q=${encodeURIComponent(tag)}#filters">#${esc(tag)}</a>`).join('')
+  const reader = video
+    ? `<iframe title="${title}" src="${embed}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
+    : `<section class="blog-reader" aria-label="네이버 블로그 원문">
+        <div class="reader-bar">
+          <strong>블로그 전문</strong>
+          <a href="${url}" ${external}>새 창에서 읽기 ↗</a>
+        </div>
+        <iframe title="네이버 블로그 전문 · ${title}" src="${embed}" loading="lazy"
+          sandbox="allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox"
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </section>`
+
+  const more = list.filter(other => other.category === post.category && other !== post)
+  const body = `<article class="container reading post-reading">
     <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> / <a href="/columns/">칼럼</a> / ${esc(post.category)}</nav>
     <span class="eyebrow">${video ? '유튜브' : '네이버 블로그'} · ${date(post)}</span>
     <h1>${title}</h1>
-    ${player}
+    ${video ? reader : ''}
     ${post.summary ? `<p class="intro">${esc(post.summary)}</p>` : ''}
+    ${video ? '' : reader}
+    ${topics ? `<nav class="topics" aria-label="관련 주제">${topics}</nav>` : ''}
     <div class="visit-actions">
-      <a class="btn btn-primary" href="${url}" ${external}>${video ? '유튜브에서 보기' : '네이버 블로그에서 전문 읽기'} ↗</a>
-      <a class="btn btn-ghost" href="${values.talk}" ${external}>운동 상담하기 ↗</a>
+      <a class="btn btn-primary" href="${values.talk}" ${external}>운동 상담하기 ↗</a>
+      ${video ? `<a class="btn btn-ghost" href="${url}" ${external}>유튜브에서 보기 ↗</a>`
+        : '<a class="btn btn-ghost" href="/columns/">칼럼 목록으로</a>'}
     </div>
   </article>
   ${related(more)}`
+  return { meta, body }
 }
 
 export function render(posts, overrides) {
@@ -124,7 +167,7 @@ export function render(posts, overrides) {
   const pages = new Map()
   const indexable = []
   function add(page, body) {
-    if (!page.noindex) indexable.push(origin + page.path)
+    indexable.push(origin + page.path)
     pages.set(page.path.slice(1) + 'index.html', fill(layout, { ...values, head: head(page), body }))
   }
 
@@ -151,10 +194,9 @@ export function render(posts, overrides) {
       mainEntityOfPage: origin + '/columns/shoulder/' }]
   }, fill(template('shoulder'), { ...values, related: related(list.filter(post => /오십견|어깨/.test(post.title))) }))
 
-  // A short feed preview complements the original. Only original site content goes in the sitemap.
   for (const post of list) {
-    add({ path: link(post), noindex: true, title: `${post.title} | ${name}`,
-      description: post.summary || post.title }, detail(post, list))
+    const { meta, body } = postPage(post, list)
+    add(meta, body)
   }
   pages.set('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`)
   pages.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>

@@ -143,3 +143,44 @@ test('Instagram is linked only in the footer and every directions link opens the
     assert.equal(html.includes('class="visit-map"'), file === 'index.html')
   }
 })
+
+test('public blog and video entries have their own searchable HTML, source, tags and sitemap URLs', () => {
+  const blogPost = item.replace('</item>', '<tag>어깨,홍은동운동,어깨</tag></item>')
+  const rows = [...parseFeed('naver', rss(blogPost)), ...parseFeed('youtube', atom)]
+  const pages = render(rows, {})
+  const sitemap = pages.get('sitemap.xml')
+  assert.equal(sitemap.match(/<loc>/g).length, 5)
+  for (const row of rows) {
+    const path = 'columns/' + row.id + '/'
+    const html = pages.get(path + 'index.html')
+    assert.match(html, /name="robots" content="index,follow/)
+    assert.ok(sitemap.includes(settings.origin + '/' + path))
+    assert.ok(html.includes(postUrl(row.id)))
+    assert.ok(html.includes(row.summary))
+  }
+  const detail = pages.get('columns/naver-100/index.html')
+  assert.match(detail, /src="https:\/\/m\.blog\.naver\.com\/[^/]+\/100"/)
+  assert.match(detail, /"@type":"BlogPosting"/)
+  assert.match(detail, /#홍은동운동<\/a>/)
+  assert.deepEqual(rows[0].tags, ['어깨', '홍은동운동'])
+  const video = pages.get('columns/youtube-ab-cdefgHIJ/index.html')
+  assert.match(video, /"@type":"VideoObject"/)
+  assert.match(video, /"uploadDate":"2026-12-25T11:00:31.000Z"/)
+  assert.match(video, /youtube-nocookie\.com\/embed\/ab-cdefgHIJ/)
+})
+
+test('an updated RSS snapshot removes deleted posts from links, detail HTML and sitemap', () => {
+  const first = parseFeed('naver', rss(item))
+  const added = item.replace('/100?', '/200?').replace('어깨 &amp; 허리', '새로운 글')
+  const second = parseFeed('naver', rss(added))
+  const before = render(first, {})
+  const after = render(second, {})
+  assert.ok(before.has('columns/naver-100/index.html'))
+  assert.ok(after.has('columns/naver-200/index.html'))
+  assert.ok(!after.has('columns/naver-100/index.html'))
+  for (const html of after.values()) assert.doesNotMatch(html, /naver-100/)
+  assert.match(after.get('sitemap.xml'), /naver-200/)
+  const empty = rss('<title>가뿐한몸</title><link>' + blog + '</link><generator>Naver Blog</generator><pubDate>Sun, 27 Dec 2026 07:10:00 +0900</pubDate>')
+  assert.deepEqual(parseFeed('naver', empty), [])
+  assert.throws(() => parseFeed('naver', empty.replace(blog, 'https://other.example')))
+})

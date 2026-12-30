@@ -21,11 +21,11 @@ function clean(value) {
   return decodeHTML(value.replace(/<[^>]*>/g, ' ')).replace(/[\s\u200b]+/gu, ' ').trim()
 }
 
-function excerpt(value) {
+function excerpt(value, limit) {
   const text = clean(value).split(/(?:👉|📢|https?:\/\/|일상에 불편함 없이|자세한 내용은 본편)/)[0].trim()
     .replace(/^안녕하세요[.!, ]*임선생입니다[. ]*/, '')
-  if (text.length <= 105) return text
-  const start = text.slice(0, 104)
+  if (text.length <= limit) return text
+  const start = text.slice(0, limit - 1)
   const sentence = [...start.matchAll(/(?<!\d)[.!?]["'”’]?(?=\s|$)/gu)].at(-1)
   if (sentence?.index > 44) return start.slice(0, sentence.index + sentence[0].length)
   return start.replace(/\s+\S*$/, '').replace(/[,.\s]+$/, '') + '…'
@@ -42,6 +42,12 @@ function naverThumbnail(description) {
   }
 }
 
+function sourceTags(item, video) {
+  const tags = video ? clean(item.title).match(/#[^\s#]+/gu) ?? [] : clean(item.tag).split(',')
+  return [...new Set(tags.map(tag => tag.replace(/^#/, '').trim())
+    .filter(tag => tag && tag.length <= 40))].slice(0, 8)
+}
+
 function readEntry(source, item) {
   const video = source === 'youtube'
   const externalId = video ? item['yt:videoId'] : (item.guid || item.link)?.split('?')[0].split('/').at(-1)
@@ -49,6 +55,7 @@ function readEntry(source, item) {
     if (item['yt:channelId'] !== youtubeChannel || !/^[\w-]{11}$/.test(externalId)) return
   } else if (!/^\d+$/.test(externalId) || (item.guid || item.link).split('?')[0] !== `${blog}/${externalId}`) return
 
+  const tags = sourceTags(item, video)
   const thumbnail = video ? null : naverThumbnail(item.description)
   const title = clean(item.title).replace(/(?:\s+#[^\s]+)+$/, '').trim()
   const date = Date.parse(video ? item.published : item.pubDate)
@@ -59,7 +66,8 @@ function readEntry(source, item) {
     published: new Date(date).toISOString(),
     category: video ? '운동 영상' : clean(item.category) || '센터 소식',
     ...(thumbnail && { thumbnail }),
-    summary: excerpt(video ? item['media:group']?.['media:description'] : item.description)
+    ...(tags.length && { tags }),
+    summary: excerpt(video ? item['media:group']?.['media:description'] : item.description, video ? 160 : 240)
   }
 }
 
@@ -67,6 +75,10 @@ export function parseFeed(source, xml) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw Error('잘못된 XML')
   const doc = new XMLParser({ parseTagValue: false, processEntities: false }).parse(xml)
   const items = source === 'naver' ? doc.rss?.channel?.item : doc.feed?.entry
+  // An identified, empty Naver channel can reflect removal of its very last post.
+  const owner = doc.rss?.channel
+  if (source === 'naver' && items === undefined && owner?.generator === 'Naver Blog'
+      && owner.link?.split?.('?')[0] === blog && owner.title && owner.pubDate) return []
   const result = new Map()
   for (const item of [items ?? []].flat()) {
     const post = readEntry(source, item)

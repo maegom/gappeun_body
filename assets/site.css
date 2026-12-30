@@ -431,3 +431,26 @@ details a, .reference a, .visit address a { color: #4d6138; text-decoration: und
   html { scroll-behavior: auto; }
   * { transition: none !important; }
 }
+
+/* A full, scrollable copy of the public Naver view stays on Naver. */
+.post-reading { padding-top: 110px; max-width: 840px; }
+.post-reading .crumb { margin-bottom: 22px; }
+.post-reading h1 { margin-block: 12px 20px; font-size: clamp(29px, 3.6vw, 44px); }
+.post-reading .intro { font-size: 17px; }
+.blog-reader { background: white; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-top: 26px; }
+.reader-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--olive-pale);
+  padding: 12px 20px; font-size: 14px; color: #37452c;
+}
+.reader-bar a { font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+.blog-reader iframe { margin: 0; border-radius: 0; aspect-ratio: auto; height: 680px; height: clamp(400px, 74svh, 850px); }
+.topics { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 24px; }
+.topics a { color: #4d6138; font-weight: 700; font-size: 15px; }
+.topics a:hover { text-decoration: underline; }
+@media (max-width: 680px) {
+  .post-reading { padding-top: 92px; }
+  .post-reading .intro { font-size: 16px; }
+  .reader-bar { padding: 12px 14px; }
+  .blog-reader { border-radius: 12px; }
+  .post-reading .visit-actions .btn { font-size: 14px; padding-inline: 12px; }
+}

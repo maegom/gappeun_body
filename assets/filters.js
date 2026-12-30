@@ -6,13 +6,16 @@ const more = byId('more')
 const pageSize = 12
 let limit = pageSize
 
+const normalize = text => text.toLowerCase().replace(/[\s#]+/gu, '')
+search.value = new URLSearchParams(location.search).get('q') || ''
+
 function refresh() {
-  const query = search.value.trim().toLowerCase()
+  const query = normalize(search.value)
   let count = 0
   for (const card of cards) {
     const match = (!category.value || card.dataset.category === category.value)
       && (!source.value || card.dataset.source === source.value)
-      && card.textContent.toLowerCase().includes(query)
+      && normalize(card.textContent + ' ' + card.dataset.tags).includes(query)
     if (match) count++
     card.hidden = !match || count > limit
   }
@@ -28,6 +31,7 @@ function filter() {
 fields.forEach(input => input.addEventListener('input', filter))
 byId('reset').addEventListener('click', () => {
   fields.forEach(field => { field.value = '' })
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash)
   filter()
 })
 more.addEventListener('click', () => {
