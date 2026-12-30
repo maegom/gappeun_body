@@ -26,8 +26,8 @@ function excerpt(value) {
     .replace(/^안녕하세요[.!, ]*임선생입니다[. ]*/, '')
   if (text.length <= 105) return text
   const start = text.slice(0, 104)
-  const stop = Math.max(start.lastIndexOf('. '), start.lastIndexOf('? '), start.lastIndexOf('! '))
-  if (stop > 44) return start.slice(0, stop + 1)
+  const sentence = [...start.matchAll(/(?<!\d)[.!?]["'”’]?(?=\s|$)/gu)].at(-1)
+  if (sentence?.index > 44) return start.slice(0, sentence.index + sentence[0].length)
   return start.replace(/\s+\S*$/, '').replace(/[,.\s]+$/, '') + '…'
 }
 
