@@ -5,14 +5,14 @@
   "trailingSlash": true,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/:path(.*)",
       "has": [
         {
           "type": "host",
           "value": "gappeun-body.vercel.app"
         }
       ],
-      "destination": "https://gabunbody.com/:path*",
+      "destination": "https://gabunbody.com/:path",
       "permanent": true
     }
   ]
