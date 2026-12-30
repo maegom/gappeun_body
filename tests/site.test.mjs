@@ -1,0 +1,86 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { XMLValidator } from 'fast-xml-parser'
+import { blog, parseFeed, postUrl, visiblePosts, youtubeChannel } from '../scripts/feeds.mjs'
+import { render } from '../scripts/site.mjs'
+import posts from '../content/posts.json' with { type: 'json' }
+import overrides from '../content/overrides.json' with { type: 'json' }
+import { default as settings } from '../content/settings.json' with { type: 'json' }
+
+const item = `<item>
+  <title><![CDATA[어깨 &amp; 허리]]></title>
+  <link>${blog}/100?fromRss=true</link>
+  <category><![CDATA[운동]]></category>
+  <description><![CDATA[일상 속 움직임 <img src="x" onerror="alert()">]]></description>
+  <pubDate>Sun, 27 Dec 2026 07:10:00 +0900</pubDate>
+</item>`
+const rss = content => `<rss><channel>${content}</channel></rss>`
+const atom = `<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/">
+  <entry><yt:channelId>${youtubeChannel}</yt:channelId><yt:videoId>ab-cdefgHIJ</yt:videoId>
+    <title>&quot;어깨&quot; 운동 #shorts</title><published>2026-12-25T11:00:31+00:00</published>
+    <media:group><media:description>운동 안내</media:description></media:group>
+  </entry></feed>`
+
+test('RSS strips markup and tracking parameters, normalizes time and deduplicates by ID', () => {
+  const result = parseFeed('naver', rss(item + item))
+  assert.deepEqual(result, [{id:'naver-100', title:'어깨 & 허리', category:'운동',
+    summary:'일상 속 움직임', published:'2026-12-26T22:10:00.000Z'}])
+  assert.equal(postUrl(result[0].id), blog + '/100')
+  assert.match(render(result, {}).get('columns/index.html'), /2026\. 12\. 27/)
+})
+
+test('Atom retains video ID, description and title without hashtags', () => {
+  const [post] = parseFeed('youtube', atom)
+  assert.equal(post.title, '"어깨" 운동')
+  assert.equal(post.summary, '운동 안내')
+  assert.equal(postUrl(post.id), 'https://www.youtube.com/watch?v=ab-cdefgHIJ')
+})
+
+test('rejects broken feeds, foreign channels, untrusted URLs and invalid rules', () => {
+  assert.throws(() => parseFeed('naver', '<html>'))
+  assert.throws(() => parseFeed('naver', rss('')))
+  assert.throws(() => parseFeed('naver', '<!DOCTYPE rss>' + rss(item)))
+  assert.throws(() => parseFeed('naver', rss(item.replace(blog, 'https://other.example'))))
+  assert.throws(() => parseFeed('youtube', atom.replace(youtubeChannel, 'other')))
+  assert.throws(() => postUrl('naver-../../index'))
+  assert.throws(() => visiblePosts([], {'naver-100': {hidden:'false'}}))
+  assert.throws(() => visiblePosts([], {'naver-100': {pin:0}}))
+})
+
+test('pins, categories and hidden items apply to home, archive, related links and detail pages', () => {
+  const rows = [...parseFeed('naver', rss(item)), ...parseFeed('youtube', atom)]
+  const rule = { [rows[1].id]: {pin:1, category:'테스트', title:'</title><script>bad()</script>'} }
+  const ordered = visiblePosts(rows, rule)
+  assert.equal(ordered[0].category, '테스트')
+  rule[rows[0].id] = {hidden:true}
+  const pages = render(rows, rule)
+  assert.ok(!pages.has('columns/naver-100/index.html'))
+  for (const html of pages.values()) {
+    assert.doesNotMatch(html, /naver-100|<script>bad/)
+  }
+  assert.match(pages.get('index.html'), /&lt;script&gt;/)
+  assert.match(pages.get('columns/index.html'), /<option>테스트<\/option>/)
+})
+
+test('all local HTML links resolve, metadata and sitemap are consistent', () => {
+  const pages = render(posts, overrides)
+  const sitemap = pages.get('sitemap.xml')
+  assert.equal(XMLValidator.validate(sitemap), true)
+  assert.ok(pages.get('robots.txt').includes(settings.origin + '/sitemap.xml'))
+  assert.match(pages.get('index.html'), /서대문 정형외과/)
+  assert.match(pages.get('columns/shoulder/index.html'), /서대문 오십견/)
+  for (const [file, html] of pages) {
+    if (!file.endsWith('.html')) continue
+    assert.doesNotMatch(html, /\{\{\w+\}\}/)
+    assert.equal(html.match(/<h1>/g)?.length, 1)
+    const canonical = settings.origin + '/' + file.slice(0, -'index.html'.length)
+    assert.ok(html.includes(`rel="canonical" href="${canonical}"`))
+    assert.equal(sitemap.includes(`<loc>${canonical}</loc>`), !html.includes('noindex'))
+    for (const [,json] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)) JSON.parse(json)
+    for (const [,path,hash] of html.matchAll(/href="(\/[^"#]*\/|\/|)(?:#([^"]+))?"/g)) {
+      const target = path ? pages.get(path.slice(1) + 'index.html') : html
+      assert.ok(target, file + ' -> ' + path)
+      if (hash) assert.ok(target.includes(`id="${hash}"`), hash)
+    }
+  }
+})

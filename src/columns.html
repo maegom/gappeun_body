@@ -1,0 +1,25 @@
+    <section class="container archive">
+      <nav class="crumb" aria-label="현재 위치"><a href="/">홈</a> / 칼럼</nav>
+      <span class="eyebrow">가뿐한몸 운동센터</span>
+      <h1>운동과 일상 이야기</h1>
+      <p class="intro">센터에서 자주 듣는 질문과 일상에서 만나는 움직임을 글과 영상으로 풀어봅니다.</p>
+      {{guide}}
+      <div id="filters" hidden>
+        <div class="filter-bar">
+          <label>주제<select id="category"><option value="">전체 주제</option>{{options}}</select></label>
+          <label>콘텐츠<select id="source"><option value="">글과 영상</option><option value="naver">네이버 블로그</option><option value="youtube">유튜브</option></select></label>
+          <label class="search">검색<input id="search" type="search" placeholder="어깨, 허리, 첫 방문 등" /></label>
+        </div>
+        <div class="filter-status">
+          <span id="count" role="status"></span>
+          <button type="button" id="reset">필터 초기화</button>
+        </div>
+      </div>
+      <div class="notes-grid" id="posts">{{cards}}</div>
+      <button hidden type="button" class="btn btn-ghost" id="more">더 보기 ↓</button>
+      <div class="visit-actions">
+        <a href="{{blog}}" target="_blank" rel="noopener">네이버 블로그 전체 보기 ↗</a>
+        <a href="{{channel}}" target="_blank" rel="noopener">유튜브 채널 보기 ↗</a>
+      </div>
+    </section>
+    <script src="/assets/filters.js" defer></script>
