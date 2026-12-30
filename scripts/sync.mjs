@@ -18,7 +18,10 @@ async function fetchFeed(source, urls) {
     if (delay) await wait(delay)
     for (const url of urls) {
       try {
-        const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
+        const response = await fetch(url, {
+          signal: AbortSignal.timeout(15000),
+          headers: { Accept: 'application/atom+xml,application/rss+xml,application/xml,text/xml' }
+        })
         if (!response.ok) throw Error(`HTTP ${response.status}`)
         const xml = await response.text()
         if (xml.length > 2_000_000) throw Error('피드 크기 초과')
